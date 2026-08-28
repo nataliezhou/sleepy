@@ -1,0 +1,12 @@
+specVersion: "v1"
+serviceId: "sleep-tracker"
+location: "us-central1"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "fdcdb"
+      cloudSql:
+        instanceId: "sleep-tracker-fdc"
+      # schemaValidation: "COMPATIBLE"
+connectorDirs: ["./connector"]
