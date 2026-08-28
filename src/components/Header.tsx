@@ -44,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenSheets }) 
     <header className="app-header">
       <div className="header-greeting-block">
         <div className="title-row">
-          <h1 className="logo-title">eepy</h1>
+          <h1 className="logo-title">sleep tracker</h1>
           <span className="sparkle-deco">✨</span>
           {isCloudActive && (
             <span className="cloud-active-pill" title="connected to cloud database">
@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenSheets }) 
         }
 
         .logo-title {
-          font-size: 1.85rem;
+          font-size: 1.55rem;
           font-weight: 700;
           line-height: 1;
           color: var(--text-primary);

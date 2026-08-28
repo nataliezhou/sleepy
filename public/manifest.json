@@ -1,6 +1,6 @@
 {
-  "short_name": "Somnia",
-  "name": "Somnia Sleep Tracker",
+  "short_name": "sleep tracker",
+  "name": "sleep tracker",
   "icons": [
     {
       "src": "/moon-icon.svg",
@@ -9,8 +9,8 @@
     }
   ],
   "start_url": "/",
-  "background_color": "#0B0E17",
-  "theme_color": "#0B0E17",
+  "background_color": "#FFFFFF",
+  "theme_color": "#CDECE6",
   "display": "standalone",
   "orientation": "portrait"
 }
