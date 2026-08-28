@@ -1,4 +1,4 @@
-# sleep tracker
+# sleep tracker (vibe coded)
 
 **live app**: [https://sleepy-714c9.web.app/](https://sleepy-714c9.web.app/)
 
