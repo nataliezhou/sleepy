@@ -881,29 +881,29 @@ button:active {
 }
 
 [data-theme="dark"] .duration-pill-badge.sleep-optimal {
-  background: #0A1838;
-  color: #9EC1E6;
-  border: 1.5px solid #26415E;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  background: #831843;
+  color: #FCE7F3;
+  border: 1.5px solid #F472B6;
+  box-shadow: 0 2px 8px rgba(131, 24, 67, 0.45);
 }
 
 [data-theme="dark"] .duration-pill-badge.sleep-good {
-  background: #4D6C96;
+  background: #DB2777;
   color: #FFFFFF;
-  border: 1px solid #6B8BB7;
+  border: 1px solid #BE185D;
 }
 
 [data-theme="dark"] .duration-pill-badge.sleep-fair {
-  background: #C48CB3;
-  color: #1C0B18;
-  border: 1px solid #D9A6CB;
+  background: #F472B6;
+  color: #500724;
+  border: 1px solid #EC4899;
   font-weight: 800;
 }
 
 [data-theme="dark"] .duration-pill-badge.sleep-short {
-  background: #E5C9D7;
-  color: #2E1228;
-  border: 1px solid #F3DFEA;
+  background: #FCE7F3;
+  color: #831843;
+  border: 1px solid #FBCFE8;
   font-weight: 800;
 }
 
@@ -917,20 +917,21 @@ button:active {
 }
 
 [data-theme="dark"] .legend-dot.sleep-optimal {
-  background: #0A1838;
-  border: 1.5px solid #9EC1E6;
+  background: #831843;
+  border: 1.5px solid #F472B6;
 }
 
 [data-theme="dark"] .legend-dot.sleep-good {
-  background: #4D6C96;
+  background: #DB2777;
 }
 
 [data-theme="dark"] .legend-dot.sleep-fair {
-  background: #C48CB3;
+  background: #F472B6;
 }
 
 [data-theme="dark"] .legend-dot.sleep-short {
-  background: #E5C9D7;
+  background: #FCE7F3;
+  border: 1px solid #F472B6;
 }
 
 [data-theme="dark"] .selected-day-card {
