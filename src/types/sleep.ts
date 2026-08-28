@@ -32,6 +32,8 @@ export interface UserSettings {
   idealWakeTime: string;      // e.g. "07:30"
   sheetsWebhookUrl: string;   // Optional Google Apps Script webhook
   autoSyncToSheets: boolean;
+  darkMode?: boolean;
+  themeMode?: 'auto' | 'dark' | 'light';
   firebaseConfig?: FirebaseConfig;
 }
 

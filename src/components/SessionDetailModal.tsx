@@ -19,14 +19,14 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({ session,
   if (!session) return null;
 
   const handleDelete = () => {
-    if (window.confirm('Delete this sleep record?')) {
+    if (window.confirm('delete this sleep record?')) {
       deleteSession(session.id);
       onClose();
     }
   };
 
   const handleSync = async () => {
-    setSyncStatusMsg('Syncing to Google Sheets...');
+    setSyncStatusMsg('syncing to google sheets...');
     const res = await syncSession(session.id);
     setSyncStatusMsg(res.message);
     setTimeout(() => setSyncStatusMsg(null), 3500);

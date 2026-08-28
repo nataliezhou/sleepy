@@ -205,12 +205,12 @@ export const AnalyticsView: React.FC = () => {
                         y2={y}
                         strokeDasharray={h === settings.targetHours ? '4 3' : 'none'}
                         strokeWidth={h === settings.targetHours ? '1.5' : '1'}
-                        stroke={h === settings.targetHours ? '#818CF8' : 'rgba(255, 255, 255, 0.08)'}
+                        stroke={h === settings.targetHours ? '#9EC1E6' : 'rgba(158, 193, 230, 0.18)'}
                       />
                       <text
                         x="22"
                         y={y + 3}
-                        fill="rgba(255, 255, 255, 0.4)"
+                        fill="var(--text-muted, #7E97B8)"
                         fontSize="9"
                         textAnchor="end"
                       >
@@ -250,12 +250,12 @@ export const AnalyticsView: React.FC = () => {
                         rx="4"
                         fill={
                           isHovered
-                            ? '#C084FC'
+                            ? '#E5C9D7'
                             : isGoal
                             ? 'url(#optimalBarGrad)'
                             : 'url(#regularBarGrad)'
                         }
-                        opacity={isHovered ? 1 : 0.88}
+                        opacity={isHovered ? 1 : 0.9}
                         style={{ cursor: 'pointer', transition: 'all 150ms ease' }}
                       />
 
@@ -263,7 +263,7 @@ export const AnalyticsView: React.FC = () => {
                       <text
                         x={x + barWidth / 2}
                         y="166"
-                        fill={isHovered ? '#FFFFFF' : 'rgba(255, 255, 255, 0.5)'}
+                        fill={isHovered ? '#FFFFFF' : 'var(--text-secondary, #B8CCE2)'}
                         fontSize="8.5"
                         textAnchor="middle"
                         fontWeight={isHovered ? '700' : '500'}
@@ -274,15 +274,15 @@ export const AnalyticsView: React.FC = () => {
                   );
                 })}
 
-                {/* Gradients */}
+                {/* Gradients matching palette */}
                 <defs>
                   <linearGradient id="optimalBarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#10B981" />
-                    <stop offset="100%" stopColor="#059669" />
+                    <stop offset="0%" stopColor="#9EC1E6" />
+                    <stop offset="100%" stopColor="#6C97C9" />
                   </linearGradient>
                   <linearGradient id="regularBarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#818CF8" />
-                    <stop offset="100%" stopColor="#4F46E5" />
+                    <stop offset="0%" stopColor="#C48CB3" />
+                    <stop offset="100%" stopColor="#9C628A" />
                   </linearGradient>
                 </defs>
               </svg>

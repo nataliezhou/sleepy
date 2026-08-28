@@ -19,10 +19,14 @@ import {
   signOut,
   onAuthStateChanged,
   GoogleAuthProvider,
-  signInWithPopup
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  setPersistence,
+  browserLocalPersistence
 } from 'firebase/auth';
 import type { Auth, User } from 'firebase/auth';
-import type { SleepSession, ActiveSleepState, FirebaseConfig } from '../types/sleep';
+import type { SleepSession, ActiveSleepState, FirebaseConfig, UserSettings } from '../types/sleep';
 
 const FIREBASE_STORAGE_CONFIG_KEY = 'eepy_firebase_config_v1';
 
@@ -83,6 +87,10 @@ export const initFirebase = (customConfig?: FirebaseConfig): { app: FirebaseApp;
 
     db = getFirestore(app);
     auth = getAuth(app);
+    // Explicitly set permanent browser storage persistence (localStorage / IndexedDB)
+    setPersistence(auth, browserLocalPersistence).catch(err => {
+      console.warn('Could not set auth persistence:', err);
+    });
 
     return { app, db, auth };
   } catch (err) {
@@ -100,6 +108,12 @@ export const subscribeAuth = (callback: (user: User | null) => void) => {
       return () => {};
     }
   }
+
+  // Ensure redirect results are processed
+  getRedirectResult(auth!).catch(err => {
+    console.error('Redirect sign-in error:', err);
+  });
+
   return onAuthStateChanged(auth!, callback);
 };
 
@@ -130,14 +144,28 @@ export const signUpWithEmail = async (email: string, pass: string): Promise<User
   return result.user;
 };
 
-export const signInWithGoogle = async (): Promise<User> => {
+export const signInWithGoogle = async (): Promise<User | void> => {
   if (!auth) {
     const initialized = initFirebase();
     if (!initialized) throw new Error('Firebase is not configured');
   }
   const provider = new GoogleAuthProvider();
-  const result = await signInWithPopup(auth!, provider);
-  return result.user;
+  try {
+    const result = await signInWithPopup(auth!, provider);
+    return result.user;
+  } catch (err: unknown) {
+    const error = err as { code?: string; message?: string };
+    if (
+      error?.code === 'auth/popup-blocked' ||
+      error?.code === 'auth/cancelled-popup-request' ||
+      error?.message?.includes('popup-blocked')
+    ) {
+      console.warn('Popup blocked, falling back to redirect sign-in...');
+      await signInWithRedirect(auth!, provider);
+      return;
+    }
+    throw err;
+  }
 };
 
 export const logoutUser = async (): Promise<void> => {
@@ -228,3 +256,24 @@ export const subscribeFirestoreActiveSleep = (
     }
   });
 };
+
+// User Settings in Cloud
+export const saveFirestoreSettings = async (userId: string, settings: UserSettings): Promise<void> => {
+  if (!db) return;
+  const settingsDocRef = doc(db, 'users', userId, 'state', 'settings');
+  await setDoc(settingsDocRef, settings, { merge: true });
+};
+
+export const subscribeFirestoreSettings = (
+  userId: string,
+  onUpdate: (settings: UserSettings) => void
+) => {
+  if (!db) return () => {};
+  const settingsDocRef = doc(db, 'users', userId, 'state', 'settings');
+  return onSnapshot(settingsDocRef, docSnap => {
+    if (docSnap.exists()) {
+      onUpdate(docSnap.data() as UserSettings);
+    }
+  });
+};
+

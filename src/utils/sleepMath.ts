@@ -289,3 +289,14 @@ export function generateDemoSleepData(): SleepSession[] {
 
   return sessions;
 }
+
+/**
+ * Check if current time falls in automatic night mode:
+ * 8:00 PM (20:00) to 6:59:59 AM (< 7:00) -> Night Mode
+ * 7:00 AM (07:00) to 7:59:59 PM (< 20:00) -> Day Mode
+ */
+export function isNightTimeNow(): boolean {
+  const now = new Date();
+  const hours = now.getHours();
+  return hours >= 20 || hours < 7;
+}

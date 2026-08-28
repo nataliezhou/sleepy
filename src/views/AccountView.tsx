@@ -42,23 +42,23 @@ export const AccountView: React.FC = () => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [syncSuccessMsg, setSyncSuccessMsg] = useState<string | null>(null);
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => {
     setAuthLoading(true);
     setAuthError(null);
-    try {
-      await signInWithGoogle();
-    } catch (err: unknown) {
-      const error = err as Error;
-      if (error.message.includes('auth/configuration-not-found') || error.message.includes('operation-not-allowed')) {
-        setAuthError('google sign-in provider is not enabled yet in your firebase console (authentication > sign-in method > google).');
-      } else if (error.message.includes('auth/popup-closed-by-user')) {
-        setAuthError('sign-in window was closed before completing.');
-      } else {
-        setAuthError(error.message);
-      }
-    } finally {
-      setAuthLoading(false);
-    }
+    signInWithGoogle()
+      .catch((err: unknown) => {
+        const error = err as Error;
+        if (error.message.includes('auth/configuration-not-found') || error.message.includes('operation-not-allowed')) {
+          setAuthError('google sign-in provider is not enabled yet in your firebase console (authentication > sign-in method > google).');
+        } else if (error.message.includes('auth/popup-closed-by-user')) {
+          setAuthError('sign-in window was closed before completing.');
+        } else {
+          setAuthError(error.message);
+        }
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
   };
 
   const handleGuestSignIn = async () => {
@@ -97,7 +97,7 @@ export const AccountView: React.FC = () => {
   const handleUploadLocal = async () => {
     try {
       const count = await uploadLocalDataToCloud();
-      setSyncSuccessMsg(`successfully synced ${count} sleep records to cloud!`);
+      setSyncSuccessMsg(`successfully synced ${count} sleep records!`);
       setTimeout(() => setSyncSuccessMsg(null), 3500);
     } catch (err: unknown) {
       const error = err as Error;
@@ -107,8 +107,6 @@ export const AccountView: React.FC = () => {
 
   const totalNights = sessions.length;
   const totalHours = (sessions.reduce((acc, s) => acc + s.durationMinutes, 0) / 60).toFixed(0);
-
-  const isGoogleUser = user?.providerData?.some(p => p.providerId === 'google.com');
 
   return (
     <div className="account-view-container">
@@ -127,11 +125,11 @@ export const AccountView: React.FC = () => {
           <div className="profile-info-block">
             <span className="user-greeting">welcome back</span>
             <h2 className="user-email-title">
-              {user.displayName || user.email || 'private guest user'}
+              {user.displayName || user.email || 'guest user'}
             </h2>
             <div className="cloud-status-pill">
               <span className="cloud-live-dot"></span>
-              <span>{isGoogleUser ? 'google oauth • firestore' : 'connected to firestore'}</span>
+              <span>synced & active</span>
             </div>
           </div>
         ) : (
@@ -166,13 +164,13 @@ export const AccountView: React.FC = () => {
             </div>
           </div>
 
-          {/* Account Details & Cloud Sync Card */}
+          {/* Clean Account Details Card */}
           <div className="account-card">
             <div className="card-header-row">
               <ShieldCheck size={18} color="var(--accent-primary)" />
               <div>
-                <h3 className="card-title">cloud database status</h3>
-                <p className="card-desc">all records are private to your user id</p>
+                <h3 className="card-title">account details</h3>
+                <p className="card-desc">your sleep records are securely saved and synced</p>
               </div>
             </div>
 
@@ -183,9 +181,16 @@ export const AccountView: React.FC = () => {
               </div>
             )}
 
-            <div className="uid-display-box mono">
-              <span className="uid-label">uid:</span>
-              <span className="uid-value">{user.uid}</span>
+            {user.displayName && (
+              <div className="info-row">
+                <span className="info-label">name:</span>
+                <span className="info-value">{user.displayName}</span>
+              </div>
+            )}
+
+            <div className="info-row">
+              <span className="info-label">status:</span>
+              <span className="info-value">active & synced ✨</span>
             </div>
 
             {syncSuccessMsg && (
@@ -204,7 +209,7 @@ export const AccountView: React.FC = () => {
             <div className="card-actions-list">
               <button className="btn-secondary account-action-btn" onClick={handleUploadLocal}>
                 <UploadCloud size={16} />
-                <span>upload local sleep logs to cloud</span>
+                <span>sync local sleep logs</span>
               </button>
 
               <button className="btn-secondary account-action-btn danger-action" onClick={logout}>
@@ -256,6 +261,12 @@ export const AccountView: React.FC = () => {
               <GoogleIcon size={20} />
               <span>{authLoading ? 'signing in with google...' : 'continue with google'}</span>
             </button>
+
+            {authError && (
+              <div className="error-toast" style={{ marginTop: '0.6rem' }}>
+                <span>{authError}</span>
+              </div>
+            )}
 
             <div className="section-divider">
               <span>or sign in without google</span>

@@ -45,9 +45,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
           <h1 className="logo-title">sleep tracker</h1>
           <span className="sparkle-deco">✨</span>
           {isCloudActive && (
-            <span className="cloud-active-pill" title="connected to cloud database">
+            <span className="cloud-active-pill" title="synced">
               <span className="cloud-dot"></span>
-              <span>cloud</span>
+              <span>synced</span>
             </span>
           )}
         </div>
@@ -69,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
           title="settings & export"
           aria-label="settings"
         >
-          <img src="/moon-icon.svg" alt="sleep mascot" className="avatar-img" />
+          <img src="/apple-touch-icon.png" alt="sleep mascot" className="avatar-img" />
         </button>
       </div>
 
@@ -78,11 +78,20 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 1.25rem 1.25rem 0.5rem;
+          padding-top: max(calc(env(safe-area-inset-top, 54px) + 0.85rem), 3.6rem);
+          padding-left: 1.25rem;
+          padding-right: 1.25rem;
+          padding-bottom: 0.85rem;
           background: #FFFFFF;
           position: sticky;
           top: 0;
           z-index: 20;
+        }
+
+        @media (min-width: 501px) {
+          .app-header {
+            padding-top: 1.25rem;
+          }
         }
 
         .header-greeting-block {

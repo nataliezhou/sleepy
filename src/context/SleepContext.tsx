@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { SleepSession, ActiveSleepState, UserSettings, SleepQuality, FirebaseConfig } from '../types/sleep';
-import { generateDemoSleepData } from '../utils/sleepMath';
+import { generateDemoSleepData, isNightTimeNow } from '../utils/sleepMath';
 import { syncSessionToGoogleSheetsWebhook } from '../utils/googleSheets';
 import {
   initFirebase,
@@ -17,7 +17,9 @@ import {
   deleteFirestoreSession,
   syncAllLocalToFirestore,
   saveFirestoreActiveSleep,
-  subscribeFirestoreActiveSleep
+  subscribeFirestoreActiveSleep,
+  saveFirestoreSettings,
+  subscribeFirestoreSettings
 } from '../services/firebase';
 import type { User } from 'firebase/auth';
 
@@ -30,6 +32,7 @@ interface SleepContextType {
   isCloudSyncing: boolean;
   cloudError: string | null;
   startSleep: () => void;
+  resumeSession: (session: SleepSession) => void;
   wakeUp: (quality: SleepQuality, tags: string[], notes: string) => Promise<SleepSession>;
   cancelActiveSleep: () => void;
   addManualSession: (data: {
@@ -50,7 +53,7 @@ interface SleepContextType {
   signInAsGuest: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<void>;
   signUpWithEmail: (email: string, pass: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<any>;
   logout: () => Promise<void>;
   saveFirebaseConfig: (config: FirebaseConfig | null) => void;
   uploadLocalDataToCloud: () => Promise<number>;
@@ -67,7 +70,9 @@ const DEFAULT_SETTINGS: UserSettings = {
   idealBedtime: '23:30',
   idealWakeTime: '07:30',
   sheetsWebhookUrl: '',
-  autoSyncToSheets: true
+  autoSyncToSheets: true,
+  themeMode: 'auto',
+  darkMode: isNightTimeNow()
 };
 
 const SleepContext = createContext<SleepContextType | undefined>(undefined);
@@ -80,18 +85,23 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
 
-  // Local storage state fallback
+  // Local storage state fallback (no demo data loaded automatically)
   const [sessions, setSessions] = useState<SleepSession[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.SESSIONS);
       if (stored) {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored) as SleepSession[];
+        const filtered = parsed.filter(s => !s.id.startsWith('demo-'));
+        try {
+          localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(filtered));
+        } catch {
+          // ignore
+        }
+        return filtered;
       }
-      const initial = generateDemoSleepData();
-      localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(initial));
-      return initial;
+      return [];
     } catch {
-      return generateDemoSleepData();
+      return [];
     }
   });
 
@@ -188,24 +198,30 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setActiveSleep(cloudActiveState);
       });
 
+      // Subscribe to user settings in Firestore (dark mode, targets, preferences)
+      const unsubscribeSettings = subscribeFirestoreSettings(user.uid, cloudSettings => {
+        if (cloudSettings) {
+          setSettings(prev => ({ ...prev, ...cloudSettings }));
+        }
+      });
+
       return () => {
         unsubscribeSessions();
         unsubscribeActive();
+        unsubscribeSettings();
       };
     } else {
-      // User is NOT logged in: show demo data so the app isn't empty for new visitors
+      // User is NOT logged in: load only real offline sessions (no demo data)
       const stored = localStorage.getItem(STORAGE_KEYS.SESSIONS);
       if (stored) {
         try {
-          setSessions(JSON.parse(stored));
+          const parsed = JSON.parse(stored) as SleepSession[];
+          setSessions(parsed.filter(s => !s.id.startsWith('demo-')));
         } catch {
-          const demo = generateDemoSleepData();
-          setSessions(demo);
+          setSessions([]);
         }
       } else {
-        const demo = generateDemoSleepData();
-        setSessions(demo);
-        localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(demo));
+        setSessions([]);
       }
     }
   }, [user]);
@@ -242,7 +258,45 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [settings]);
 
-  const startSleep = async () => {
+  // Automatic Time-Based Theme Schedule:
+  // At 7:00 AM: switches to Day Mode (light theme)
+  // At 8:00 PM: switches to Night Mode (dark theme)
+  useEffect(() => {
+    const applyScheduledTheme = () => {
+      const mode = settings.themeMode || 'auto';
+      let isDark = false;
+
+      if (mode === 'auto') {
+        isDark = isNightTimeNow();
+      } else {
+        isDark = mode === 'dark' || (mode !== 'light' && Boolean(settings.darkMode));
+      }
+
+      if (isDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    };
+
+    applyScheduledTheme();
+
+    // Check periodically so transitions at 7:00 AM and 8:00 PM happen live
+    const interval = setInterval(applyScheduledTheme, 10000);
+
+    // Re-check when app regains focus or visibility
+    const handleFocus = () => applyScheduledTheme();
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
+    };
+  }, [settings.themeMode, settings.darkMode]);
+
+  const startSleep = () => {
     const startTime = new Date().toISOString();
     const newState = {
       isSleeping: true,
@@ -251,11 +305,26 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setActiveSleep(newState);
 
     if (user) {
-      await saveFirestoreActiveSleep(user.uid, newState);
+      saveFirestoreActiveSleep(user.uid, newState).catch(console.error);
     }
   };
 
-  const cancelActiveSleep = async () => {
+  const resumeSession = (session: SleepSession) => {
+    const newState = {
+      isSleeping: true,
+      startTime: session.startTime
+    };
+    setActiveSleep(newState);
+    // Remove the completed entry from logged sessions so it continues live
+    setSessions(prev => prev.filter(s => s.id !== session.id));
+
+    if (user) {
+      saveFirestoreActiveSleep(user.uid, newState).catch(console.error);
+      deleteFirestoreSession(user.uid, session.id).catch(console.error);
+    }
+  };
+
+  const cancelActiveSleep = () => {
     const newState = {
       isSleeping: false,
       startTime: null
@@ -263,7 +332,7 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setActiveSleep(newState);
 
     if (user) {
-      await saveFirestoreActiveSleep(user.uid, newState);
+      saveFirestoreActiveSleep(user.uid, newState).catch(console.error);
     }
   };
 
@@ -290,37 +359,33 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     const emptyActive = { isSleeping: false, startTime: null };
+    // Optimistic UI updates with 0ms delay
     setActiveSleep(emptyActive);
+    setSessions(prev => [newSession, ...prev]);
 
-    // Save to Firestore if connected
+    // Background cloud sync (parallel & non-blocking)
     if (user) {
-      try {
-        await saveFirestoreSession(user.uid, newSession);
-        await saveFirestoreActiveSleep(user.uid, emptyActive);
-      } catch (err) {
-        console.error('Firestore save failed', err);
-      }
+      saveFirestoreSession(user.uid, newSession).catch(err => console.error('Firestore save failed', err));
+      saveFirestoreActiveSleep(user.uid, emptyActive).catch(err => console.error('Firestore active sleep failed', err));
     }
 
     // Auto sync to Google Sheets if configured
     if (settings.autoSyncToSheets && settings.sheetsWebhookUrl) {
       setIsSyncing(true);
-      try {
-        const res = await syncSessionToGoogleSheetsWebhook(newSession, settings.sheetsWebhookUrl);
-        if (res.success) {
-          newSession.syncedToSheets = true;
-          if (user) {
-            await saveFirestoreSession(user.uid, newSession);
+      syncSessionToGoogleSheetsWebhook(newSession, settings.sheetsWebhookUrl)
+        .then(res => {
+          if (res.success) {
+            newSession.syncedToSheets = true;
+            setSessions(prev => prev.map(s => (s.id === newSession.id ? { ...s, syncedToSheets: true } : s)));
+            if (user) {
+              saveFirestoreSession(user.uid, newSession).catch(console.error);
+            }
           }
-        }
-      } catch (err) {
-        console.error('Sheets sync failed', err);
-      } finally {
-        setIsSyncing(false);
-      }
+        })
+        .catch(err => console.error('Sheets sync failed', err))
+        .finally(() => setIsSyncing(false));
     }
 
-    setSessions(prev => [newSession, ...prev]);
     return newSession;
   };
 
@@ -348,48 +413,46 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       createdAt: new Date().toISOString()
     };
 
+    // Optimistic UI update immediately
+    setSessions(prev => [newSession, ...prev]);
+
+    // Save to Firestore in background
     if (user) {
-      try {
-        await saveFirestoreSession(user.uid, newSession);
-      } catch (err) {
-        console.error('Firestore manual session save failed', err);
-      }
+      saveFirestoreSession(user.uid, newSession).catch(err => console.error('Firestore manual save failed', err));
     }
 
     if (settings.autoSyncToSheets && settings.sheetsWebhookUrl) {
       setIsSyncing(true);
-      try {
-        const res = await syncSessionToGoogleSheetsWebhook(newSession, settings.sheetsWebhookUrl);
-        if (res.success) {
-          newSession.syncedToSheets = true;
-          if (user) {
-            await saveFirestoreSession(user.uid, newSession);
+      syncSessionToGoogleSheetsWebhook(newSession, settings.sheetsWebhookUrl)
+        .then(res => {
+          if (res.success) {
+            newSession.syncedToSheets = true;
+            setSessions(prev => prev.map(s => (s.id === newSession.id ? { ...s, syncedToSheets: true } : s)));
+            if (user) {
+              saveFirestoreSession(user.uid, newSession).catch(console.error);
+            }
           }
-        }
-      } catch (err) {
-        console.error('Sheets sync failed', err);
-      } finally {
-        setIsSyncing(false);
-      }
+        })
+        .catch(err => console.error('Sheets sync failed', err))
+        .finally(() => setIsSyncing(false));
     }
 
-    setSessions(prev => [newSession, ...prev]);
     return newSession;
   };
 
-  const updateSession = async (updatedSession: SleepSession) => {
+  const updateSession = (updatedSession: SleepSession) => {
     setSessions(prev =>
       prev.map(s => (s.id === updatedSession.id ? updatedSession : s))
     );
     if (user) {
-      await saveFirestoreSession(user.uid, updatedSession);
+      saveFirestoreSession(user.uid, updatedSession).catch(console.error);
     }
   };
 
-  const deleteSession = async (id: string) => {
+  const deleteSession = (id: string) => {
     setSessions(prev => prev.filter(s => s.id !== id));
     if (user) {
-      await deleteFirestoreSession(user.uid, id);
+      deleteFirestoreSession(user.uid, id).catch(console.error);
     }
   };
 
@@ -397,7 +460,7 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const demo = generateDemoSleepData();
     setSessions(demo);
     if (user) {
-      syncAllLocalToFirestore(user.uid, demo);
+      syncAllLocalToFirestore(user.uid, demo).catch(console.error);
     }
   };
 
@@ -407,7 +470,13 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateSettings = (newSettings: Partial<UserSettings>) => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
+    setSettings(prev => {
+      const updated = { ...prev, ...newSettings };
+      if (user) {
+        saveFirestoreSettings(user.uid, updated).catch(console.error);
+      }
+      return updated;
+    });
   };
 
   const syncSession = async (sessionId: string): Promise<{ success: boolean; message: string }> => {
@@ -465,15 +534,13 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = () => {
     setCloudError(null);
-    try {
-      await fbSignInWithGoogle();
-    } catch (e: unknown) {
+    return fbSignInWithGoogle().catch((e: unknown) => {
       const err = e as Error;
       setCloudError(err.message);
       throw err;
-    }
+    });
   };
 
   const logout = async () => {
@@ -514,6 +581,7 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isCloudSyncing,
         cloudError,
         startSleep,
+        resumeSession,
         wakeUp,
         cancelActiveSleep,
         addManualSession,

@@ -18,7 +18,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   onSelectSession,
   onSwitchTab
 }) => {
-  const { activeSleep, startSleep, cancelActiveSleep, sessions, settings } = useSleep();
+  const { activeSleep, startSleep, cancelActiveSleep, resumeSession, sessions, settings } = useSleep();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   // Live stopwatch tick when sleeping
@@ -164,9 +164,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             <h4 className="card-headline mono">
               {sessions.length > 0
                 ? `${(sessions.slice(0, 7).reduce((a, b) => a + b.durationMinutes, 0) / (Math.min(7, sessions.length) * 60)).toFixed(1)} hrs`
-                : '8.0 hrs'}
+                : '-- hrs'}
             </h4>
-            <span className="card-subtext">daily average</span>
+            <span className="card-subtext">{sessions.length > 0 ? 'daily average' : 'no logs yet'}</span>
           </div>
         </div>
 
@@ -201,8 +201,10 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             <span className="illustration-emoji">☕</span>
           </div>
           <div className="card-info">
-            <h4 className="card-headline mono">~12:15 am</h4>
-            <span className="card-subtext">typical schedule</span>
+            <h4 className="card-headline mono">
+              {sessions.length > 0 ? `${formatIsoTime(sessions[0].startTime).toLowerCase()}` : `${settings.idealBedtime}`}
+            </h4>
+            <span className="card-subtext">{sessions.length > 0 ? 'recent bedtime' : 'target bedtime'}</span>
           </div>
         </div>
       </div>
@@ -240,8 +242,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                   </div>
                   <button
                     className="item-play-btn"
-                    title="View Sleep Details"
-                    aria-label="View Details"
+                    title="Continue this sleep session"
+                    aria-label="Continue sleep session"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resumeSession(session);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
                   >
                     <Play size={13} fill="currentColor" />
                   </button>
