@@ -1,8 +1,29 @@
 import React, { useState } from 'react';
-import { X, Target, Sheet, Database, Globe, HelpCircle, Check, Copy, Cloud, LogOut, Key, UserCheck, UploadCloud } from 'lucide-react';
+import { X, Target, Sheet, Globe, HelpCircle, Check, Copy, Cloud, LogOut, Key, UserCheck, UploadCloud, Download, ExternalLink, Database } from 'lucide-react';
 import { useSleep } from '../context/SleepContext';
-import { GOOGLE_APPS_SCRIPT_CODE } from '../utils/googleSheets';
+import { downloadCsvFile, copyForGoogleSheets } from '../utils/googleSheets';
 import type { FirebaseConfig } from '../types/sleep';
+
+const GoogleIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+    <path
+      fill="#4285F4"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+    />
+  </svg>
+);
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -19,6 +40,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     user,
     isFirebaseConfigured,
     signInAsGuest,
+    signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
     logout,
@@ -27,11 +49,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   } = useSleep();
 
   const [targetHours, setTargetHours] = useState(settings.targetHours);
-  const [webhookUrl, setWebhookUrl] = useState(settings.sheetsWebhookUrl);
-  const [autoSync, setAutoSync] = useState(settings.autoSyncToSheets);
-  const [copiedCode, setCopiedCode] = useState(false);
   const [copiedRules, setCopiedRules] = useState(false);
-  const [activeTab, setActiveTab] = useState<'general' | 'cloud' | 'sheets' | 'hosting'>('general');
+  const [copiedTable, setCopiedTable] = useState(false);
+  const [activeTab, setActiveTab] = useState<'general' | 'cloud' | 'export' | 'hosting'>('general');
   const [saveToast, setSaveToast] = useState(false);
 
   // Firebase auth & config local inputs
@@ -58,21 +78,21 @@ service cloud.firestore {
 
   const handleSave = () => {
     updateSettings({
-      targetHours,
-      sheetsWebhookUrl: webhookUrl.trim(),
-      autoSyncToSheets: autoSync
+      targetHours
     });
     setSaveToast(true);
     setTimeout(() => setSaveToast(false), 2000);
   };
 
-  const handleCopyScript = async () => {
-    try {
-      await navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2500);
-    } catch {
-      // ignore
+  const handleDownloadCsv = () => {
+    downloadCsvFile(sessions, `sleep_tracker_${new Date().toISOString().split('T')[0]}.csv`);
+  };
+
+  const handleCopyTable = async () => {
+    const ok = await copyForGoogleSheets(sessions);
+    if (ok) {
+      setCopiedTable(true);
+      setTimeout(() => setCopiedTable(false), 3000);
     }
   };
 
@@ -173,6 +193,25 @@ service cloud.firestore {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err: unknown) {
+      const error = err as Error;
+      if (error.message.includes('auth/configuration-not-found') || error.message.includes('operation-not-allowed')) {
+        setAuthError('google sign-in provider is not enabled yet in your firebase console (authentication > sign-in method > google).');
+      } else if (error.message.includes('auth/popup-closed-by-user')) {
+        setAuthError('sign-in window was closed before completing.');
+      } else {
+        setAuthError(error.message);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const handleUploadLocal = async () => {
     try {
       const count = await uploadLocalDataToCloud();
@@ -224,11 +263,11 @@ service cloud.firestore {
             <span>cloud db</span>
           </button>
           <button
-            className={`tab-btn ${activeTab === 'sheets' ? 'active' : ''}`}
-            onClick={() => setActiveTab('sheets')}
+            className={`tab-btn ${activeTab === 'export' ? 'active' : ''}`}
+            onClick={() => setActiveTab('export')}
           >
             <Sheet size={14} />
-            <span>sheets sync</span>
+            <span>export</span>
           </button>
           <button
             className={`tab-btn ${activeTab === 'hosting' ? 'active' : ''}`}
@@ -296,17 +335,31 @@ service cloud.firestore {
                       </div>
 
                       <button
-                        className="btn-primary"
+                        className="google-oauth-btn"
+                        onClick={handleGoogleSignIn}
+                        disabled={authLoading}
+                        style={{ marginTop: '0.5rem' }}
+                      >
+                        <GoogleIcon size={18} />
+                        <span>{authLoading ? 'signing in with google...' : 'continue with google'}</span>
+                      </button>
+
+                      <div className="or-divider">
+                        <span>or without google</span>
+                      </div>
+
+                      <button
+                        className="btn-secondary"
                         onClick={handleGuestSignIn}
                         disabled={authLoading}
-                        style={{ justifyContent: 'center', marginTop: '0.4rem' }}
+                        style={{ justifyContent: 'center' }}
                       >
                         <Key size={15} />
                         <span>{authLoading ? 'signing in...' : '1-tap private guest login'}</span>
                       </button>
 
                       <div className="or-divider">
-                        <span>or sign in with email</span>
+                        <span>or with email</span>
                       </div>
 
                       <form onSubmit={handleAuthSubmit} className="auth-form">
@@ -486,57 +539,80 @@ service cloud.firestore {
             </div>
           )}
 
-          {activeTab === 'sheets' && (
+          {activeTab === 'export' && (
             <div className="tab-pane">
               <div className="setting-card">
                 <div className="card-header-icon">
                   <Sheet size={20} className="sheets-green-icon" />
                   <div>
-                    <h3 className="setting-label">google sheets real-time sync</h3>
-                    <p className="setting-desc">automatically append every night's sleep to your personal google sheet in the cloud!</p>
+                    <h3 className="setting-label">export to google sheets</h3>
+                    <p className="setting-desc">view and analyze your sleep history in google sheets.</p>
                   </div>
                 </div>
 
-                <div className="form-group" style={{ marginTop: '0.75rem' }}>
-                  <label className="input-title">google apps script webhook url</label>
-                  <input
-                    type="url"
-                    className="url-input"
-                    placeholder="https://script.google.com/macros/s/.../exec"
-                    value={webhookUrl}
-                    onChange={e => setWebhookUrl(e.target.value)}
-                  />
-                </div>
+                {copiedTable && (
+                  <div className="save-toast" style={{ margin: '0.5rem 0' }}>
+                    <Check size={14} />
+                    <span>copied table! paste directly into your google sheet</span>
+                  </div>
+                )}
 
-                <label className="toggle-label">
-                  <input
-                    type="checkbox"
-                    checked={autoSync}
-                    onChange={e => setAutoSync(e.target.checked)}
-                  />
-                  <span>automatically sync each session upon wake up</span>
-                </label>
+                <div className="data-actions-grid" style={{ marginTop: '0.85rem' }}>
+                  <button className="btn-primary data-btn" onClick={handleDownloadCsv}>
+                    <Download size={16} />
+                    <span>download csv for google sheets</span>
+                  </button>
+
+                  <button className="btn-secondary data-btn" onClick={handleCopyTable}>
+                    {copiedTable ? <Check size={15} color="#10B981" /> : <Copy size={15} />}
+                    <span>copy formatted table (paste into sheets)</span>
+                  </button>
+
+                  <a
+                    href="https://sheets.new"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary data-btn"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    <ExternalLink size={15} />
+                    <span>open new blank google sheet (sheets.new)</span>
+                  </a>
+                </div>
               </div>
 
-              {/* Setup Guide */}
-              <div className="guide-card">
-                <h4 className="guide-title">
-                  <HelpCircle size={15} />
-                  <span>how to connect in 2 minutes (100% free):</span>
-                </h4>
-                <ol className="guide-steps">
-                  <li>create a new google sheet at <a href="https://sheets.new" target="_blank" rel="noreferrer">sheets.new</a></li>
-                  <li>click <strong>extensions &gt; apps script</strong></li>
-                  <li>delete existing code and paste the code below</li>
-                  <li>click <strong>deploy &gt; new deployment &gt; web app</strong></li>
-                  <li>set <em>execute as: me</em> and <em>who has access: anyone</em></li>
-                  <li>copy the web app url and paste it into the box above!</li>
-                </ol>
+              {/* Raw JSON backup & database reset */}
+              <div className="setting-card">
+                <label className="setting-label">data backup & reset</label>
+                <span className="setting-desc">export a raw json backup or reset records</span>
 
-                <button className="btn-secondary copy-code-btn" onClick={handleCopyScript}>
-                  {copiedCode ? <Check size={14} color="#10B981" /> : <Copy size={14} />}
-                  <span>{copiedCode ? 'copied apps script!' : 'copy google apps script code'}</span>
-                </button>
+                <div className="data-actions-grid" style={{ marginTop: '0.85rem' }}>
+                  <button
+                    className="btn-secondary data-btn"
+                    onClick={() => {
+                      if (window.confirm('load sample 30-day sleep records?')) {
+                        loadDemoData();
+                      }
+                    }}
+                  >
+                    <span>load 30-day demo data</span>
+                  </button>
+
+                  <button className="btn-secondary data-btn" onClick={handleExportJson}>
+                    <span>export json backup</span>
+                  </button>
+
+                  <button
+                    className="btn-secondary data-btn danger-text"
+                    onClick={() => {
+                      if (window.confirm('are you sure you want to clear all sleep records?')) {
+                        clearAllData();
+                      }
+                    }}
+                  >
+                    <span>clear all data</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

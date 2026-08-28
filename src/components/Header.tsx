@@ -1,14 +1,13 @@
 import React from 'react';
-import { Flame, Sheet } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { useSleep } from '../context/SleepContext';
 
 interface HeaderProps {
   onOpenSettings: () => void;
-  onOpenSheets: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenSheets }) => {
-  const { sessions, settings, user } = useSleep();
+export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
+  const { sessions, user } = useSleep();
 
   const calculateStreak = (): number => {
     if (sessions.length === 0) return 0;
@@ -37,7 +36,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenSheets }) 
   };
 
   const streak = calculateStreak();
-  const hasSheetsWebhook = Boolean(settings.sheetsWebhookUrl);
   const isCloudActive = Boolean(user);
 
   return (
@@ -64,24 +62,14 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenSheets }) 
           </div>
         )}
 
-        <button
-          className={`btn-icon round-action-btn ${hasSheetsWebhook ? 'sheets-active' : ''}`}
-          onClick={onOpenSheets}
-          title={hasSheetsWebhook ? "google sheets connected" : "connect google sheets"}
-          aria-label="google sheets"
-        >
-          <Sheet size={18} />
-          {hasSheetsWebhook && <span className="active-dot"></span>}
-        </button>
-
         {/* Mascot Avatar Button (matching circular avatar in reference) */}
         <button
           className="avatar-btn"
           onClick={onOpenSettings}
-          title="settings & goals"
+          title="settings & export"
           aria-label="settings"
         >
-          <img src="/moon-icon.svg" alt="eepy mascot" className="avatar-img" />
+          <img src="/moon-icon.svg" alt="sleep mascot" className="avatar-img" />
         </button>
       </div>
 

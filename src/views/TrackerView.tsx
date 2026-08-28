@@ -3,12 +3,13 @@ import { Moon, Sun, Sparkles, Play } from 'lucide-react';
 import { useSleep } from '../context/SleepContext';
 import { formatDuration, formatIsoTime, formatIsoDate } from '../utils/sleepMath';
 import type { SleepSession } from '../types/sleep';
+import type { NavTab } from '../components/BottomNav';
 
 interface TrackerViewProps {
   onOpenWakeModal: () => void;
   onOpenManualEntry: () => void;
   onSelectSession: (session: SleepSession) => void;
-  onSwitchTab?: (tab: 'track' | 'calendar' | 'analytics' | 'sheets') => void;
+  onSwitchTab?: (tab: NavTab) => void;
 }
 
 export const TrackerView: React.FC<TrackerViewProps> = ({
@@ -214,32 +215,40 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         </div>
 
         <div className="course-content-list">
-          {recentThreeSessions.map((session, idx) => {
-            const numStr = (idx + 1).toString().padStart(2, '0');
-            return (
-              <div
-                key={session.id}
-                className="history-list-item"
-                onClick={() => onSelectSession(session)}
-              >
-                <div className="item-number-circle mono">{numStr}</div>
-                <div className="item-details-col">
-                  <h4 className="item-title">{formatIsoDate(session.startTime)}</h4>
-                  <p className="item-meta">
-                    {formatIsoTime(session.startTime)} &ndash; {formatIsoTime(session.endTime)} &bull;{' '}
-                    <strong>{formatDuration(session.durationMinutes)}</strong>
-                  </p>
-                </div>
-                <button
-                  className="item-play-btn"
-                  title="View Sleep Details"
-                  aria-label="View Details"
+          {recentThreeSessions.length === 0 ? (
+            <div className="empty-nights-card">
+              <span className="empty-nights-emoji">🌙</span>
+              <p className="empty-nights-title">no sleep logs recorded yet</p>
+              <span className="empty-nights-desc">tap "start sleep" tonight or "log past sleep" to begin your journey!</span>
+            </div>
+          ) : (
+            recentThreeSessions.map((session, idx) => {
+              const numStr = (idx + 1).toString().padStart(2, '0');
+              return (
+                <div
+                  key={session.id}
+                  className="history-list-item"
+                  onClick={() => onSelectSession(session)}
                 >
-                  <Play size={13} fill="currentColor" />
-                </button>
-              </div>
-            );
-          })}
+                  <div className="item-number-circle mono">{numStr}</div>
+                  <div className="item-details-col">
+                    <h4 className="item-title">{formatIsoDate(session.startTime)}</h4>
+                    <p className="item-meta">
+                      {formatIsoTime(session.startTime)} &ndash; {formatIsoTime(session.endTime)} &bull;{' '}
+                      <strong>{formatDuration(session.durationMinutes)}</strong>
+                    </p>
+                  </div>
+                  <button
+                    className="item-play-btn"
+                    title="View Sleep Details"
+                    aria-label="View Details"
+                  >
+                    <Play size={13} fill="currentColor" />
+                  </button>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -524,6 +533,36 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           display: flex;
           flex-direction: column;
           gap: 0.75rem;
+        }
+
+        .empty-nights-card {
+          background: #FFFFFF;
+          border: 2px dashed #E2D9C2;
+          border-radius: var(--radius-md);
+          padding: 1.6rem 1rem;
+          text-align: center;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.3rem;
+        }
+
+        .empty-nights-emoji {
+          font-size: 1.8rem;
+          margin-bottom: 0.15rem;
+        }
+
+        .empty-nights-title {
+          font-size: 0.92rem;
+          font-weight: 800;
+          color: var(--text-primary);
+        }
+
+        .empty-nights-desc {
+          font-size: 0.75rem;
+          color: var(--text-secondary);
+          max-width: 250px;
+          line-height: 1.35;
         }
 
         .history-list-item {

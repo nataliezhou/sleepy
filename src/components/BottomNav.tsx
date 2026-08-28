@@ -1,8 +1,8 @@
 import React from 'react';
-import { Moon, Calendar, TrendingUp, Sheet } from 'lucide-react';
+import { Moon, Calendar, TrendingUp, User } from 'lucide-react';
 import { useSleep } from '../context/SleepContext';
 
-export type NavTab = 'track' | 'calendar' | 'analytics' | 'sheets';
+export type NavTab = 'track' | 'calendar' | 'analytics' | 'account';
 
 interface BottomNavProps {
   currentTab: NavTab;
@@ -10,7 +10,7 @@ interface BottomNavProps {
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab }) => {
-  const { activeSleep } = useSleep();
+  const { activeSleep, user } = useSleep();
 
   const tabs: { id: NavTab; label: string; icon: React.ReactNode; badge?: string }[] = [
     {
@@ -30,9 +30,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
       icon: <TrendingUp size={20} />
     },
     {
-      id: 'sheets',
-      label: 'sheets',
-      icon: <Sheet size={20} />
+      id: 'account',
+      label: 'user',
+      icon: <User size={20} />,
+      badge: user ? undefined : 'login'
     }
   ];
 

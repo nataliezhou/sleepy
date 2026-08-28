@@ -6,7 +6,7 @@ import type { NavTab } from './components/BottomNav';
 import { TrackerView } from './views/TrackerView';
 import { CalendarView } from './views/CalendarView';
 import { AnalyticsView } from './views/AnalyticsView';
-import { GoogleSheetsView } from './views/GoogleSheetsView';
+import { AccountView } from './views/AccountView';
 import { WakeUpModal } from './components/WakeUpModal';
 import { ManualEntryModal } from './components/ManualEntryModal';
 import { SessionDetailModal } from './components/SessionDetailModal';
@@ -37,7 +37,6 @@ const AppContent: React.FC = () => {
       {/* Top Header */}
       <Header
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenSheets={() => setCurrentTab('sheets')}
       />
 
       {/* Primary Tab View Area */}
@@ -63,7 +62,7 @@ const AppContent: React.FC = () => {
 
         {currentTab === 'analytics' && <AnalyticsView />}
 
-        {currentTab === 'sheets' && <GoogleSheetsView />}
+        {currentTab === 'account' && <AccountView />}
       </main>
 
       {/* Bottom Floating Navigation (Mobile Native UI) */}

@@ -138,46 +138,93 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // When user is authenticated with Firebase, subscribe to Firestore real-time updates!
+  // When user changes (logs in or logs out):
   useEffect(() => {
-    if (!user) return;
+    if (user) {
+      // User is logged in: all demo data MUST NOT apply anymore!
+      // Immediately clear demo sessions from memory
+      setSessions(prev => prev.filter(s => !s.id.startsWith('demo-')));
 
-    setIsCloudSyncing(true);
-    setCloudError(null);
+      setIsCloudSyncing(true);
+      setCloudError(null);
 
-    // Subscribe to sleep sessions in Firestore
-    const unsubscribeSessions = subscribeFirestoreSessions(
-      user.uid,
-      cloudSessions => {
-        isUpdatingFromCloudRef.current = true;
-        setSessions(cloudSessions);
-        setIsCloudSyncing(false);
-      },
-      err => {
-        setCloudError(err.message);
-        setIsCloudSyncing(false);
+      // Check user-specific local cache first for instant load
+      const userCacheKey = `${STORAGE_KEYS.SESSIONS}_${user.uid}`;
+      try {
+        const cached = localStorage.getItem(userCacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached) as SleepSession[];
+          setSessions(parsed.filter(s => !s.id.startsWith('demo-')));
+        } else {
+          setSessions([]);
+        }
+      } catch {
+        setSessions([]);
       }
-    );
 
-    // Subscribe to active sleep state in Firestore
-    const unsubscribeActive = subscribeFirestoreActiveSleep(user.uid, cloudActiveState => {
-      setActiveSleep(cloudActiveState);
-    });
+      // Subscribe to real-time sleep sessions in Firestore
+      const unsubscribeSessions = subscribeFirestoreSessions(
+        user.uid,
+        cloudSessions => {
+          isUpdatingFromCloudRef.current = true;
+          // Exclude any demo data from real cloud sessions
+          const cleanSessions = cloudSessions.filter(s => !s.id.startsWith('demo-'));
+          setSessions(cleanSessions);
+          setIsCloudSyncing(false);
+          try {
+            localStorage.setItem(userCacheKey, JSON.stringify(cleanSessions));
+          } catch {
+            // ignore
+          }
+        },
+        err => {
+          setCloudError(err.message);
+          setIsCloudSyncing(false);
+        }
+      );
 
-    return () => {
-      unsubscribeSessions();
-      unsubscribeActive();
-    };
+      // Subscribe to active sleep state in Firestore
+      const unsubscribeActive = subscribeFirestoreActiveSleep(user.uid, cloudActiveState => {
+        setActiveSleep(cloudActiveState);
+      });
+
+      return () => {
+        unsubscribeSessions();
+        unsubscribeActive();
+      };
+    } else {
+      // User is NOT logged in: show demo data so the app isn't empty for new visitors
+      const stored = localStorage.getItem(STORAGE_KEYS.SESSIONS);
+      if (stored) {
+        try {
+          setSessions(JSON.parse(stored));
+        } catch {
+          const demo = generateDemoSleepData();
+          setSessions(demo);
+        }
+      } else {
+        const demo = generateDemoSleepData();
+        setSessions(demo);
+        localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(demo));
+      }
+    }
   }, [user]);
 
   // Keep localStorage updated as offline cache
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+      if (user) {
+        // Save user sessions to user-specific cache (excluding demo data)
+        const cleanSessions = sessions.filter(s => !s.id.startsWith('demo-'));
+        localStorage.setItem(`${STORAGE_KEYS.SESSIONS}_${user.uid}`, JSON.stringify(cleanSessions));
+      } else {
+        // Save guest / demo sessions
+        localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+      }
     } catch (e) {
       console.error('Failed to save sessions to localStorage', e);
     }
-  }, [sessions]);
+  }, [sessions, user]);
 
   useEffect(() => {
     try {
@@ -450,7 +497,9 @@ export const SleepProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const uploadLocalDataToCloud = async (): Promise<number> => {
     if (!user) throw new Error('Sign in first to sync to the cloud');
-    const count = await syncAllLocalToFirestore(user.uid, sessions);
+    const realSessions = sessions.filter(s => !s.id.startsWith('demo-'));
+    if (realSessions.length === 0) return 0;
+    const count = await syncAllLocalToFirestore(user.uid, realSessions);
     return count;
   };
 
