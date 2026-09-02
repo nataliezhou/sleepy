@@ -77,6 +77,51 @@ export function getIsoDateKey(isoString: string): string {
 }
 
 /**
+ * Given a sleep start time, determines the date to which the sleep accumulates.
+ * If tracking started at or after 8:00 PM (20:00), the sleep accumulates to the next day's date.
+ * If tracking started before 8:00 PM (e.g. afternoon nap or early morning sleep),
+ * it accumulates to the calendar date of the start time.
+ */
+export function getSleepSessionDate(startTimeIso: string): Date {
+  const d = new Date(startTimeIso);
+  if (isNaN(d.getTime())) return new Date();
+
+  // If we start tracking after 8 pm (>= 20:00), sleep accumulates to the next day's
+  if (d.getHours() >= 20) {
+    d.setDate(d.getDate() + 1);
+  }
+  return d;
+}
+
+/**
+ * Get "YYYY-MM-DD" accumulation date key for a sleep session
+ */
+export function getSleepSessionDateKey(startTimeIso: string): string {
+  try {
+    const d = getSleepSessionDate(startTimeIso);
+    const year = d.getFullYear();
+    const month = (d.getMonth() + 1).toString().padStart(2, '0');
+    const day = d.getDate().toString().padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Format a sleep session's effective accumulation date to short date e.g. "Wed, Oct 24"
+ */
+export function formatSleepDate(startTimeIso: string): string {
+  try {
+    const d = getSleepSessionDate(startTimeIso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Calculate circular average time of day in minutes (0 - 1439)
  * Handles midnight rollover correctly (e.g. 11:30 PM and 1:30 AM -> 12:30 AM)
  */

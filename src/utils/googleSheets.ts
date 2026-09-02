@@ -1,5 +1,5 @@
 import type { SleepSession } from '../types/sleep';
-import { formatDuration, formatIsoDate, formatIsoTime } from './sleepMath';
+import { formatDuration, formatIsoTime, getSleepSessionDate, formatSleepDate } from './sleepMath';
 
 /**
  * Generates CSV content suitable for opening directly in Google Sheets or Excel
@@ -18,9 +18,9 @@ export function generateSleepCsv(sessions: SleepSession[]): string {
   ];
 
   const rows = sessions.map(session => {
-    const start = new Date(session.startTime);
-    const dateStr = start.toLocaleDateString();
-    const dayOfWeek = start.toLocaleDateString([], { weekday: 'long' });
+    const sleepDate = getSleepSessionDate(session.startTime);
+    const dateStr = sleepDate.toLocaleDateString();
+    const dayOfWeek = sleepDate.toLocaleDateString([], { weekday: 'long' });
     const bedtime = formatIsoTime(session.startTime);
     const wakeTime = formatIsoTime(session.endTime);
     const hoursNum = (session.durationMinutes / 60).toFixed(2);
@@ -79,9 +79,9 @@ export async function copyForGoogleSheets(sessions: SleepSession[]): Promise<boo
   ];
 
   const rows = sessions.map(session => {
-    const start = new Date(session.startTime);
-    const dateStr = start.toLocaleDateString();
-    const dayOfWeek = start.toLocaleDateString([], { weekday: 'short' });
+    const sleepDate = getSleepSessionDate(session.startTime);
+    const dateStr = sleepDate.toLocaleDateString();
+    const dayOfWeek = sleepDate.toLocaleDateString([], { weekday: 'short' });
     const bedtime = formatIsoTime(session.startTime);
     const wakeTime = formatIsoTime(session.endTime);
     const hoursNum = (session.durationMinutes / 60).toFixed(2);
@@ -128,7 +128,7 @@ export async function syncSessionToGoogleSheetsWebhook(
   const payload = {
     action: 'add_sleep_session',
     id: session.id,
-    date: formatIsoDate(session.startTime),
+    date: formatSleepDate(session.startTime),
     bedtime: formatIsoTime(session.startTime),
     wakeTime: formatIsoTime(session.endTime),
     durationHours: Number((session.durationMinutes / 60).toFixed(2)),

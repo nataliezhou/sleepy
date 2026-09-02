@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Trash2, Clock, Sheet, Edit2 } from 'lucide-react';
 import type { SleepSession, SleepQuality } from '../types/sleep';
-import { formatDuration, formatIsoDate, formatIsoTime } from '../utils/sleepMath';
+import { formatDuration, formatIsoTime, formatSleepDate } from '../utils/sleepMath';
 import { useSleep } from '../context/SleepContext';
 
 interface SessionDetailModalProps {
@@ -54,7 +54,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({ session,
       <div className="modal-container" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">{formatIsoDate(session.startTime).toLowerCase()}</h2>
+            <h2 className="modal-title">{formatSleepDate(session.startTime).toLowerCase()}</h2>
             <span className="modal-subtitle">sleep summary</span>
           </div>
           <button className="btn-icon" onClick={onClose} aria-label="close">

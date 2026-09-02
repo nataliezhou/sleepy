@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Moon, Sun, Sparkles, Play } from 'lucide-react';
 import { useSleep } from '../context/SleepContext';
-import { formatDuration, formatIsoTime, formatIsoDate } from '../utils/sleepMath';
+import { formatDuration, formatIsoTime, formatSleepDate } from '../utils/sleepMath';
 import type { SleepSession } from '../types/sleep';
 import type { NavTab } from '../components/BottomNav';
 
@@ -234,7 +234,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 >
                   <div className="item-number-circle mono">{numStr}</div>
                   <div className="item-details-col">
-                    <h4 className="item-title">{formatIsoDate(session.startTime)}</h4>
+                    <h4 className="item-title">{formatSleepDate(session.startTime)}</h4>
                     <p className="item-meta">
                       {formatIsoTime(session.startTime)} &ndash; {formatIsoTime(session.endTime)} &bull;{' '}
                       <strong>{formatDuration(session.durationMinutes)}</strong>

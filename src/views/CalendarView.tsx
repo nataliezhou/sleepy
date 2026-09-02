@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Clock, Moon, Calendar as CalendarIcon } from 'lucide-react';
 import { useSleep } from '../context/SleepContext';
 import type { SleepSession } from '../types/sleep';
-import { formatDuration, formatIsoTime, getIsoDateKey } from '../utils/sleepMath';
+import { formatDuration, formatIsoTime, getIsoDateKey, getSleepSessionDateKey } from '../utils/sleepMath';
 
 interface CalendarViewProps {
   onSelectSession: (session: SleepSession) => void;
@@ -34,11 +34,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setSelectedDayKey(getIsoDateKey(today.toISOString()));
   };
 
-  // Map sessions by date (using local date string of wake time or bedtime)
-  // Usually sleep is credited to the morning you woke up or the night you slept
+  // Map sessions by date (sessions started after 8:00 PM accumulate to the next day)
   const sessionsByDate: Record<string, SleepSession[]> = {};
   for (const s of sessions) {
-    const key = getIsoDateKey(s.startTime);
+    const key = getSleepSessionDateKey(s.startTime);
     if (!sessionsByDate[key]) {
       sessionsByDate[key] = [];
     }
@@ -235,7 +234,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           ) : (
             <button
               className="btn-secondary add-day-btn"
-              onClick={() => onOpenManualEntryForDate(selectedDayKey)}
+              onClick={() => {
+                const prevDate = new Date(`${selectedDayKey}T12:00:00`);
+                prevDate.setDate(prevDate.getDate() - 1);
+                const nightOfDate = getIsoDateKey(prevDate.toISOString());
+                onOpenManualEntryForDate(nightOfDate);
+              }}
             >
               <Plus size={14} />
               <span>log sleep</span>

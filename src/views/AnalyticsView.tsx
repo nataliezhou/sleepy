@@ -6,8 +6,9 @@ import {
   computeSleepStats,
   filterSessionsByTimeframe,
   formatDuration,
-  formatIsoDate,
-  formatIsoTime
+  formatIsoTime,
+  getSleepSessionDate,
+  formatSleepDate
 } from '../utils/sleepMath';
 
 export const AnalyticsView: React.FC = () => {
@@ -268,7 +269,7 @@ export const AnalyticsView: React.FC = () => {
                         textAnchor="middle"
                         fontWeight={isHovered ? '700' : '500'}
                       >
-                        {new Date(session.startTime).getDate()}
+                        {getSleepSessionDate(session.startTime).getDate()}
                       </text>
                     </g>
                   );
@@ -292,7 +293,7 @@ export const AnalyticsView: React.FC = () => {
             {hoveredBarIndex !== null && chartSessions[hoveredBarIndex] && (
               <div className="bar-detail-tooltip">
                 <span className="tooltip-date">
-                  {formatIsoDate(chartSessions[hoveredBarIndex].startTime)}:
+                  {formatSleepDate(chartSessions[hoveredBarIndex].startTime)}:
                 </span>
                 <span className="tooltip-duration mono">
                   {formatDuration(chartSessions[hoveredBarIndex].durationMinutes)}

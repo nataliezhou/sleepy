@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Calendar, Clock } from 'lucide-react';
 import type { SleepQuality } from '../types/sleep';
-import { formatDuration } from '../utils/sleepMath';
+import { formatDuration, formatSleepDate } from '../utils/sleepMath';
 import { useSleep } from '../context/SleepContext';
 
 interface ManualEntryModalProps {
@@ -164,8 +164,14 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
           {/* Computed Duration Banner */}
           <div className="duration-preview-card">
-            <span className="duration-label">calculated duration:</span>
-            <span className="duration-val mono">{formatDuration(durationMinutes)}</span>
+            <div className="duration-preview-col">
+              <span className="duration-label">calculated duration:</span>
+              <span className="duration-val mono">{formatDuration(durationMinutes)}</span>
+            </div>
+            <div className="duration-preview-col right">
+              <span className="duration-label">accumulates to:</span>
+              <span className="accumulated-date mono">{formatSleepDate(startIso)}</span>
+            </div>
           </div>
 
           {/* Quality Rating */}
@@ -365,6 +371,17 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
           border: 1.5px solid var(--card-mint-border);
         }
 
+        .duration-preview-col {
+          display: flex;
+          flex-direction: column;
+          gap: 0.1rem;
+        }
+
+        .duration-preview-col.right {
+          align-items: flex-end;
+          text-align: right;
+        }
+
         .duration-label {
           font-size: 0.82rem;
           color: var(--text-secondary);
@@ -373,6 +390,12 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
         .duration-val {
           font-size: 1.1rem;
+          font-weight: 800;
+          color: var(--accent-primary);
+        }
+
+        .accumulated-date {
+          font-size: 0.95rem;
           font-weight: 800;
           color: var(--accent-primary);
         }
